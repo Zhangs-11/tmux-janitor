@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import uuid
 from contextlib import redirect_stderr, redirect_stdout
@@ -367,11 +368,31 @@ class IsolatedTmuxIntegrationTests(unittest.TestCase):
         self.assertIn("--suggest-commands", out)
         self.assertIn("--socket-path", out)
 
+    @staticmethod
+    def _wait_for_commands(tmux_cmd: list[str], expected: dict[str, str], timeout: float = 3.0) -> None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            proc = subprocess.run(
+                [*tmux_cmd, "list-sessions", "-F", "#{session_name}\t#{pane_current_command}"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode == 0:
+                current = {}
+                for line in proc.stdout.splitlines():
+                    if "\t" in line:
+                        name, cmd = line.split("\t", 1)
+                        current[name] = Path(cmd).name.lstrip("-")
+                if all(current.get(name) == want for name, want in expected.items()):
+                    return
+            time.sleep(0.05)
+
     def test_isolated_server_active_and_idle_sessions(self):
         socket_name = "check-" + uuid.uuid4().hex[:12]
         tmux_cmd = ["tmux", "-L", socket_name]
         subprocess.run(
-            [*tmux_cmd, "-f", "/dev/null", "new-session", "-d", "-s", "active-job", "sleep 30"],
+            [*tmux_cmd, "-f", "/dev/null", "new-session", "-d", "-s", "active-job", "sleep", "30"],
             check=True,
         )
         try:
@@ -379,6 +400,7 @@ class IsolatedTmuxIntegrationTests(unittest.TestCase):
                 [*tmux_cmd, "new-session", "-d", "-s", "idle-shell", "sh"],
                 check=True,
             )
+            self._wait_for_commands(tmux_cmd, {"active-job": "sleep", "idle-shell": "sh"})
             rows = tool.report(hours=0, socket=socket_name)
             by_name = {row["name"]: row for row in rows}
             self.assertEqual(set(by_name.keys()), {"active-job", "idle-shell"})
@@ -441,6 +463,7 @@ class IsolatedTmuxIntegrationTests(unittest.TestCase):
                 check=True,
             )
             try:
+                self._wait_for_commands(tmux_cmd, {"sock-shell": "sh"})
                 proc = subprocess.run(
                     [
                         sys.executable,
