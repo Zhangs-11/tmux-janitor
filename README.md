@@ -1,5 +1,7 @@
 # tmux-janitor
 
+[简体中文](README.md) | [English](README.en.md)
+
 [![CI](https://github.com/Zhangs-11/tmux-janitor/actions/workflows/ci.yml/badge.svg)](https://github.com/Zhangs-11/tmux-janitor/actions/workflows/ci.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Zero Dependencies](https://img.shields.io/badge/dependencies-stdlib%20only-brightgreen)
